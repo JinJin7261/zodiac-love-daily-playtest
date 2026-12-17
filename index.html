@@ -279,6 +279,22 @@ const Quiz = (() => {
 })();
 if(typeof module!=='undefined')module.exports=Quiz;
 
+// GitHub Pages only. Retry transient image failures without resetting quiz state.
+function retryImage(img,active) {
+ const attempts=Number(img.dataset.retries||0);
+ if(attempts>=3||!img.getAttribute('src')?.startsWith('./art/'))return false;
+ const src=img.getAttribute('src');
+ img.dataset.retries=String(attempts+1);
+ setTimeout(()=>{
+  if(active()&&img.getAttribute('src')===src&&!img.naturalWidth)img.src=src.split('?')[0]+'?retry='+(attempts+1);
+ },[350,1000,2300][attempts]+Math.random()*220);
+ return true;
+}
+document.addEventListener('error',event=>{
+ const img=event.target;
+ if(img instanceof HTMLImageElement)retryImage(img,()=>img.isConnected);
+},true);
+
 const main=document.querySelector('main'), topbar=document.querySelector('#top'), modal=document.querySelector('dialog');
 const {make,choose,score,result,clean}=Quiz;
 const icon=id=>`<svg class="icon" aria-hidden="true"><use href="#i-${id}"/></svg>`;
@@ -443,7 +459,7 @@ document.addEventListener('click',e=>{
 function loadArt(){
  const picture=selectedImage=new Image();
  picture.onload=()=>{if(page==='result'&&selectedImage===picture)paint()};
- picture.onerror=()=>{if(page==='result'&&selectedImage===picture)failed()};
+ picture.onerror=()=>{if(page==='result'&&selectedImage===picture&&!retryImage(picture,()=>page==='result'&&selectedImage===picture))failed()};
  const target=document.getElementById('notice');
  target.textContent='正在冲印分享卡…';
  try{picture.src=image(scene.key)}catch{failed()}
